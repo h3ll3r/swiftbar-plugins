@@ -1,7 +1,7 @@
 #!/opt/homebrew/bin/python3
 # <xbar.title>AGY Quota</xbar.title>
 # <xbar.version>v1.2</xbar.version>
-# <xbar.desc>Displays Antigravity 5-hour and weekly model quota limits in a compact 2-row menu bar widget.</xbar.desc>
+# <xbar.desc>Displays Antigravity 5h and weekly quotas in a 2-row menu bar widget.</xbar.desc>
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>false</swiftbar.hideLastUpdated>
@@ -168,7 +168,8 @@ def render_menu_bar_icon(
   <svg x="0" y="10.5" width="9" height="9" viewBox="0 0 100 100">
     <path fill="black" d="{CLAUDE_SVG_PATH}"/>
   </svg>
-  <g font-family="SF Pro Text, Helvetica Neue, Arial, sans-serif" font-size="9.5" font-weight="600" fill="black">
+  <g font-family="SF Pro Text, Helvetica Neue, Arial, sans-serif"
+     font-size="9.5" font-weight="600" fill="black">
     <text x="39" y="8.5" text-anchor="end">{gemini.five_hour.percentage_label}</text>
     <circle cx="43" cy="5.3" r="1.25" opacity="0.6"/>
     <text x="47" y="8.5" text-anchor="start">{gemini.weekly.percentage_label}</text>
@@ -218,8 +219,10 @@ def render_progress_ring_icon(
                 f' transform="rotate(-90 {RING_CENTER_PT} {RING_CENTER_PT})"/>'
             )
 
-    svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{RING_CANVAS_SIZE_PT}" height="{RING_CANVAS_SIZE_PT}">
-  <circle cx="{RING_CENTER_PT}" cy="{RING_CENTER_PT}" r="{RING_RADIUS_PT}" fill="none" stroke="{track_color}" stroke-width="{RING_STROKE_WIDTH_PT}" opacity="0.7"/>
+    svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg"
+     width="{RING_CANVAS_SIZE_PT}" height="{RING_CANVAS_SIZE_PT}">
+  <circle cx="{RING_CENTER_PT}" cy="{RING_CENTER_PT}" r="{RING_RADIUS_PT}"
+          fill="none" stroke="{track_color}" stroke-width="{RING_STROKE_WIDTH_PT}" opacity="0.7"/>
   {progress_arc}
 </svg>"""
     return render_svg_to_base64_png(svg_markup)

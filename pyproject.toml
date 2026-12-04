@@ -4,7 +4,6 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "D"]
-ignore = ["E501"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"

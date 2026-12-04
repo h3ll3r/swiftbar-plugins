@@ -1,7 +1,7 @@
 #!/opt/homebrew/bin/python3
 # <xbar.title>AGY Quota</xbar.title>
 # <xbar.version>v1.2</xbar.version>
-# <xbar.desc>Displays Antigravity 5-hour and weekly model quota limits in a compact 2-row menu bar widget.</xbar.desc>
+# <xbar.desc>Displays Antigravity 5h and weekly quotas in a 2-row menu bar widget.</xbar.desc>
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>false</swiftbar.hideLastUpdated>
@@ -11,6 +11,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 import base64
 import json
 import math
@@ -19,6 +20,8 @@ import shutil
 import struct
 import subprocess
 import zlib
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
 # Binary lookup paths (SwiftBar runs with a minimal PATH)
 AGY_BINARY_PATHS = (
@@ -49,37 +52,6 @@ FULL_RING_THRESHOLD = 0.995
 COLOR_GREEN = "#28a745"
 COLOR_AMBER = "#ff9500"
 COLOR_RED = "#ff3b30"
-
-GEMINI_SVG_PATH = (
-    "M32.447 0c.68 0 1.273.465 1.439 1.125a38.904 38.904 0 001.999 5.905"
-    "c2.152 5 5.105 9.376 8.854 13.125 3.751 3.75 8.126 6.703 13.125 8.855"
-    "a38.98 38.98 0 005.906 1.999c.66.166 1.124.758 1.124 1.438 0 .68-.464 1.273-1.125 1.439"
-    "a38.902 38.902 0 00-5.905 1.999c-5 2.152-9.375 5.105-13.125 8.854"
-    "-3.749 3.751-6.702 8.126-8.854 13.125a38.973 38.973 0 00-2 5.906"
-    " 1.485 1.485 0 01-1.438 1.124c-.68 0-1.272-.464-1.438-1.125"
-    "a38.913 38.913 0 00-2-5.905c-2.151-5-5.103-9.375-8.854-13.125"
-    "-3.75-3.749-8.125-6.702-13.125-8.854a38.973 38.973 0 00-5.905-2"
-    "A1.485 1.485 0 010 32.448c0-.68.465-1.272 1.125-1.438a38.903 38.903 0 005.905-2"
-    "c5-2.151 9.376-5.104 13.125-8.854 3.75-3.749 6.703-8.125 8.855-13.125"
-    "a38.972 38.972 0 001.999-5.905A1.485 1.485 0 0132.447 0z"
-)
-
-CLAUDE_SVG_PATH = (
-    "m19.6 66.5 19.7-11 .3-1-.3-.5h-1l-3.3-.2-11.2-.3L14 53l-9.5-.5-2.4-.5L0 49"
-    "l.2-1.5 2-1.3 2.9.2 6.3.5 9.5.6 6.9.4L38 49.1h1.6l.2-.7-.5-.4-.4-.4L29 41"
-    "l-10.6-7-5.6-4.1-3-2-1.5-2-.6-4.2 2.7-3 3.7.3.9.2 3.7 2.9 8 6.1L37 36"
-    "l1.5 1.2.6-.4.1-.3-.7-1.1L33 25l-6-10.4-2.7-4.3-.7-2.6c-.3-1-.4-2-.4-3"
-    "l3-4.2L28 0l4.2.6L33.8 2l2.6 6 4.1 9.3L47 29.9l2 3.8 1 3.4.3 1h.7v-.5"
-    "l.5-7.2 1-8.7 1-11.2.3-3.2 1.6-3.8 3-2L61 2.6l2 2.9-.3 1.8-1.1 7.7L59 27.1"
-    "l-1.5 8.2h.9l1-1.1 4.1-5.4 6.9-8.6 3-3.5L77 13l2.3-1.8h4.3l3.1 4.7-1.4 4.9"
-    "-4.4 5.6-3.7 4.7-5.3 7.1-3.2 5.7.3.4h.7l12-2.6 6.4-1.1 7.6-1.3 3.5 1.6.4 1.6"
-    "-1.4 3.4-8.2 2-9.6 2-14.3 3.3-.2.1.2.3 6.4.6 2.8.2h6.8l12.6 1 3.3 2 1.9 2.7"
-    "-.3 2-5.1 2.6-6.8-1.6-16-3.8-5.4-1.3h-.8v.4l4.6 4.5 8.3 7.5L89 80.1l.5 2.4"
-    "-1.3 2-1.4-.2-9.2-7-3.6-3-8-6.8h-.5v.7l1.8 2.7 9.8 14.7.5 4.5-.7 1.4-2.6 1"
-    "-2.7-.6-5.8-8-6-9-4.7-8.2-.5.4-2.9 30.2-1.3 1.5-3 1.2-2.5-2-1.4-3 1.4-6.2"
-    " 1.6-8 1.3-6.4 1.2-7.9.7-2.6v-.2H49L43 72l-9 12.3-7.2 7.6-1.7.7-3-1.5.3-2.8"
-    "L24 86l10-12.8 6-7.9 4-4.6-.1-.5h-.3L17.2 77.4l-4.7.6-2-2 .2-3 1-1 8-5.5Z"
-)
 
 
 @dataclass(frozen=True)
@@ -156,19 +128,27 @@ def render_svg_to_base64_png(svg_markup: str) -> str | None:
     return base64.b64encode(retina_png).decode("ascii")
 
 
+def load_svg_asset(filename: str) -> str:
+    """Load an SVG asset from the plugin's assets directory."""
+    return (ASSETS_DIR / filename).read_text(encoding="utf-8").strip()
+
+
 def render_menu_bar_icon(
     gemini: ModelGroupQuota,
     claude: ModelGroupQuota,
 ) -> str | None:
     """Render the 2-row Retina template icon for the macOS menu bar."""
+    gemini_svg = load_svg_asset("gemini.svg")
+    claude_svg = load_svg_asset("claude.svg")
     svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg" width="74" height="20">
-  <svg x="0" y="0.5" width="9" height="9" viewBox="0 0 65 65">
-    <path fill="black" d="{GEMINI_SVG_PATH}"/>
+  <svg x="0" y="0.5" width="9" height="9">
+    {gemini_svg}
   </svg>
-  <svg x="0" y="10.5" width="9" height="9" viewBox="0 0 100 100">
-    <path fill="black" d="{CLAUDE_SVG_PATH}"/>
+  <svg x="0" y="10.5" width="9" height="9">
+    {claude_svg}
   </svg>
-  <g font-family="SF Pro Text, Helvetica Neue, Arial, sans-serif" font-size="9.5" font-weight="600" fill="black">
+  <g font-family="SF Pro Text, Helvetica Neue, Arial, sans-serif"
+     font-size="9.5" font-weight="600" fill="black">
     <text x="39" y="8.5" text-anchor="end">{gemini.five_hour.percentage_label}</text>
     <circle cx="43" cy="5.3" r="1.25" opacity="0.6"/>
     <text x="47" y="8.5" text-anchor="start">{gemini.weekly.percentage_label}</text>
@@ -218,8 +198,10 @@ def render_progress_ring_icon(
                 f' transform="rotate(-90 {RING_CENTER_PT} {RING_CENTER_PT})"/>'
             )
 
-    svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{RING_CANVAS_SIZE_PT}" height="{RING_CANVAS_SIZE_PT}">
-  <circle cx="{RING_CENTER_PT}" cy="{RING_CENTER_PT}" r="{RING_RADIUS_PT}" fill="none" stroke="{track_color}" stroke-width="{RING_STROKE_WIDTH_PT}" opacity="0.7"/>
+    svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg"
+     width="{RING_CANVAS_SIZE_PT}" height="{RING_CANVAS_SIZE_PT}">
+  <circle cx="{RING_CENTER_PT}" cy="{RING_CENTER_PT}" r="{RING_RADIUS_PT}"
+          fill="none" stroke="{track_color}" stroke-width="{RING_STROKE_WIDTH_PT}" opacity="0.7"/>
   {progress_arc}
 </svg>"""
     return render_svg_to_base64_png(svg_markup)

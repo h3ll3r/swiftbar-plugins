@@ -2,6 +2,7 @@
 # <xbar.title>Antigravity Usage</xbar.title>
 # <xbar.version>v1.2</xbar.version>
 # <xbar.desc>Displays Antigravity 5h and weekly quotas in a 2-row menu bar widget.</xbar.desc>
+# <xbar.dependencies>python3,librsvg,agy</xbar.dependencies>
 # <swiftbar.runInBash>false</swiftbar.runInBash>
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>

@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 import zlib
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 MAX_MENUBAR_CACHE_ENTRIES = 64
 
 GEMINI_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -31,13 +31,11 @@ GEMINI_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
 </svg>"""
 
 CLAUDE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <g stroke="black" stroke-width="1.9" stroke-linecap="round">
-    <line x1="12" y1="1.0" x2="12" y2="23.0"/>
-    <line x1="1.0" y1="12" x2="23.0" y2="12"/>
-    <line x1="6.5" y1="2.5" x2="17.5" y2="21.5"/>
-    <line x1="17.5" y1="2.5" x2="6.5" y2="21.5"/>
-    <line x1="2.5" y1="6.5" x2="21.5" y2="17.5"/>
-    <line x1="21.5" y1="6.5" x2="2.5" y2="17.5"/>
+  <g stroke="black" stroke-width="2.2" stroke-linecap="round">
+    <line x1="12" y1="1.5" x2="12" y2="22.5"/>
+    <line x1="1.5" y1="12" x2="22.5" y2="12"/>
+    <line x1="4.6" y1="4.6" x2="19.4" y2="19.4"/>
+    <line x1="19.4" y1="4.6" x2="4.6" y2="19.4"/>
   </g>
 </svg>"""
 

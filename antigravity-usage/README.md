@@ -2,6 +2,9 @@
 
 A [SwiftBar](https://swiftbar.app/) plugin showing Antigravity 5-hour and weekly quotas for **Gemini** and **Claude/GPT** models in a 2-row Retina menu bar widget.
 
+![Antigravity Usage](./screenshots/antigravity-usage.png)
+![Antigravity Usage - Dropdown](./screenshots/antigravity-usage-dropdown.png)
+
 ## Prerequisites
 
 - [SwiftBar](https://swiftbar.app/)

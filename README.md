@@ -4,9 +4,9 @@ A collection of custom macOS menu bar plugins for [SwiftBar](https://swiftbar.ap
 
 ## Plugins
 
-| Plugin | Description | Cadence |
-| --- | --- | --- |
-| [`antigravity-usage`](./antigravity-usage/) | 2-row Retina menu bar widget showing Antigravity 5-hour and weekly quotas for Gemini and Claude/GPT models. | `1m` |
+| Plugin | Description |
+| --- | --- |
+| [`antigravity-usage`](./antigravity-usage/) | 2-row Retina menu bar widget showing Antigravity 5-hour and weekly quotas for Gemini and Claude/GPT models. |
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ brew bundle
 
 ## Quick Install
 
-Clone the repository and symlink the desired plugin into your SwiftBar plugins directory (see each plugin's `README.md` for details).
+See each plugin's `README.md` for installation instructions.
 
 ## Development
 

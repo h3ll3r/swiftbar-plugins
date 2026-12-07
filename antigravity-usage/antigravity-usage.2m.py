@@ -2,6 +2,7 @@
 # <xbar.title>AGY Quota</xbar.title>
 # <xbar.version>v1.2</xbar.version>
 # <xbar.desc>Displays Antigravity 5h and weekly quotas in a 2-row menu bar widget.</xbar.desc>
+# <swiftbar.runInBash>false</swiftbar.runInBash>
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>false</swiftbar.hideLastUpdated>
@@ -19,9 +20,26 @@ import os
 import shutil
 import struct
 import subprocess
+import tempfile
 import zlib
 
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+CACHE_VERSION = 1
+MAX_MENUBAR_CACHE_ENTRIES = 64
+
+GEMINI_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path fill="black" d="M12 0 C13.2 7.2 16.8 10.8 24 12 C16.8 13.2 13.2 16.8 12 24 C10.8 16.8 7.2 13.2 0 12 C7.2 10.8 10.8 7.2 12 0 Z"/>
+</svg>"""
+
+CLAUDE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <g stroke="black" stroke-width="1.9" stroke-linecap="round">
+    <line x1="12" y1="1.0" x2="12" y2="23.0"/>
+    <line x1="1.0" y1="12" x2="23.0" y2="12"/>
+    <line x1="6.5" y1="2.5" x2="17.5" y2="21.5"/>
+    <line x1="17.5" y1="2.5" x2="6.5" y2="21.5"/>
+    <line x1="2.5" y1="6.5" x2="21.5" y2="17.5"/>
+    <line x1="21.5" y1="6.5" x2="2.5" y2="17.5"/>
+  </g>
+</svg>"""
 
 # Binary lookup paths (SwiftBar runs with a minimal PATH)
 AGY_BINARY_PATHS = (
@@ -128,24 +146,58 @@ def render_svg_to_base64_png(svg_markup: str) -> str | None:
     return base64.b64encode(retina_png).decode("ascii")
 
 
-def load_svg_asset(filename: str) -> str:
-    """Load an SVG asset from the plugin's assets directory."""
-    return (ASSETS_DIR / filename).read_text(encoding="utf-8").strip()
+def get_cache_file_path() -> Path:
+    """Return the path to the on-disk base64 icon cache file."""
+    data_dir = os.environ.get("SWIFTBAR_PLUGIN_DATA_PATH")
+    base_dir = Path(data_dir) if data_dir else Path(tempfile.gettempdir()) / "antigravity-usage"
+    return base_dir / "icon-cache.json"
+
+
+def load_icon_cache() -> dict[str, dict[str, str]]:
+    """Load the cached base64 icon dictionary from disk."""
+    cache_path = get_cache_file_path()
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("v") == CACHE_VERSION:
+            menubar = data.get("menubar")
+            rings = data.get("rings")
+            if isinstance(menubar, dict) and isinstance(rings, dict):
+                return {"menubar": menubar, "rings": rings}
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {"menubar": {}, "rings": {}}
+
+
+def save_icon_cache(cache: dict[str, dict[str, str]]) -> None:
+    """Persist the base64 icon cache to disk."""
+    cache_path = get_cache_file_path()
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"v": CACHE_VERSION, **cache}
+        cache_path.write_text(json.dumps(payload), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def render_menu_bar_icon(
     gemini: ModelGroupQuota,
     claude: ModelGroupQuota,
-) -> str | None:
-    """Render the 2-row Retina template icon for the macOS menu bar."""
-    gemini_svg = load_svg_asset("gemini.svg")
-    claude_svg = load_svg_asset("claude.svg")
+    cache: dict[str, dict[str, str]] | None = None,
+) -> tuple[str | None, bool]:
+    """Render the 2-row Retina template icon, using cached base64 when unchanged."""
+    cache_key = (
+        f"{gemini.five_hour.percentage_label}|{gemini.weekly.percentage_label}|"
+        f"{claude.five_hour.percentage_label}|{claude.weekly.percentage_label}"
+    )
+    if cache is not None and cache_key in cache["menubar"]:
+        return cache["menubar"][cache_key], False
+
     svg_markup = f"""<svg xmlns="http://www.w3.org/2000/svg" width="74" height="20">
   <svg x="0" y="0.5" width="9" height="9">
-    {gemini_svg}
+    {GEMINI_SVG}
   </svg>
   <svg x="0" y="10.5" width="9" height="9">
-    {claude_svg}
+    {CLAUDE_SVG}
   </svg>
   <g font-family="SF Pro Text, Helvetica Neue, Arial, sans-serif"
      font-size="9.5" font-weight="600" fill="black">
@@ -158,7 +210,13 @@ def render_menu_bar_icon(
     <text x="47" y="18.5" text-anchor="start">{claude.weekly.percentage_label}</text>
   </g>
 </svg>"""
-    return render_svg_to_base64_png(svg_markup)
+    rendered = render_svg_to_base64_png(svg_markup)
+    if rendered and cache is not None:
+        if len(cache["menubar"]) >= MAX_MENUBAR_CACHE_ENTRIES:
+            cache["menubar"].clear()
+        cache["menubar"][cache_key] = rendered
+        return rendered, True
+    return rendered, False
 
 
 def progress_ring_color(remaining_fraction: float) -> str:
@@ -174,8 +232,14 @@ def progress_ring_color(remaining_fraction: float) -> str:
 def render_progress_ring_icon(
     remaining_fraction: float | None,
     dark_mode: bool,
-) -> str | None:
-    """Render a 16x16pt circular progress ring icon for dropdown menu items."""
+    cache: dict[str, dict[str, str]] | None = None,
+) -> tuple[str | None, bool]:
+    """Render a 16x16pt circular progress ring icon, using cached base64 when unchanged."""
+    pct_key = "none" if remaining_fraction is None else str(max(0, min(100, round(remaining_fraction * 100))))
+    cache_key = f"{pct_key}|{'dark' if dark_mode else 'light'}"
+    if cache is not None and cache_key in cache["rings"]:
+        return cache["rings"][cache_key], False
+
     track_color = "#8e8e93" if dark_mode else "#636366"
     circumference = 2 * math.pi * RING_RADIUS_PT
     progress_arc = ""
@@ -204,7 +268,11 @@ def render_progress_ring_icon(
           fill="none" stroke="{track_color}" stroke-width="{RING_STROKE_WIDTH_PT}" opacity="0.7"/>
   {progress_arc}
 </svg>"""
-    return render_svg_to_base64_png(svg_markup)
+    rendered = render_svg_to_base64_png(svg_markup)
+    if rendered and cache is not None:
+        cache["rings"][cache_key] = rendered
+        return rendered, True
+    return rendered, False
 
 
 def format_reset_countdown(reset_time_iso: str | None) -> str | None:
@@ -294,29 +362,40 @@ def parse_model_quotas(payload: dict) -> tuple[ModelGroupQuota, ModelGroupQuota]
     return gemini_quota, claude_quota
 
 
-def emit_menu_bar_item(gemini: ModelGroupQuota, claude: ModelGroupQuota) -> None:
-    """Print the SwiftBar menu bar header line with Retina icon or text fallback."""
-    icon_base64 = render_menu_bar_icon(gemini, claude)
+def emit_menu_bar_item(
+    gemini: ModelGroupQuota,
+    claude: ModelGroupQuota,
+    cache: dict[str, dict[str, str]] | None = None,
+) -> bool:
+    """Print the SwiftBar menu bar header line and return whether cache was updated."""
+    icon_base64, cache_updated = render_menu_bar_icon(gemini, claude, cache)
     if icon_base64:
         print(f"| templateImage={icon_base64}")
-        return
+        return cache_updated
 
     print(
         f"G {gemini.five_hour.percentage_label}/{gemini.weekly.percentage_label} "
         f"C {claude.five_hour.percentage_label}/{claude.weekly.percentage_label} "
         "| font=Menlo size=11"
     )
+    return cache_updated
 
 
-def emit_quota_section(group: ModelGroupQuota, dark_mode: bool) -> None:
-    """Print a model group's dropdown rows (header, limit rings, reset countdowns)."""
+def emit_quota_section(
+    group: ModelGroupQuota,
+    dark_mode: bool,
+    cache: dict[str, dict[str, str]] | None = None,
+) -> bool:
+    """Print a model group's dropdown rows and return whether cache was updated."""
     title_color = "#f2f2f7" if dark_mode else "#1d1d1f"
     subtitle_color = "#d1d1d6" if dark_mode else "#2c2c2e"
+    cache_dirty = False
 
     print(f"{group.title} | font=SFProText-Semibold size=13 color={title_color}")
 
     for label, bucket in (("Weekly limit", group.weekly), ("5h limit", group.five_hour)):
-        ring_base64 = render_progress_ring_icon(bucket.remaining_fraction, dark_mode)
+        ring_base64, updated = render_progress_ring_icon(bucket.remaining_fraction, dark_mode, cache)
+        cache_dirty = cache_dirty or updated
         row_text = f"{label} — {bucket.percentage_label} left"
         # Omit font=/color=/size= on rows with image= to avoid SwiftBar's
         # attributedTitle + image hover bug on modern macOS.
@@ -329,33 +408,44 @@ def emit_quota_section(group: ModelGroupQuota, dark_mode: bool) -> None:
         if reset_text:
             print(f"      {reset_text} | size=11 color={subtitle_color}")
 
+    return cache_dirty
+
 
 def main() -> None:
     """Fetch current model quotas and emit SwiftBar plugin output."""
+    cache = load_icon_cache()
+    cache_dirty = False
+
     try:
         payload = fetch_usage_payload()
         gemini_quota, claude_quota = parse_model_quotas(payload)
     except Exception as error:
         placeholder = QuotaBucket()
-        emit_menu_bar_item(
+        cache_dirty |= emit_menu_bar_item(
             ModelGroupQuota("Gemini Models", placeholder, placeholder),
             ModelGroupQuota("Claude and GPT models", placeholder, placeholder),
+            cache,
         )
+        if cache_dirty:
+            save_icon_cache(cache)
         print("---")
         print(f"Error: {error} | color=#ff453a")
         print("---")
         print("Refresh Now | refresh=true")
         return
 
-    emit_menu_bar_item(gemini_quota, claude_quota)
+    cache_dirty |= emit_menu_bar_item(gemini_quota, claude_quota, cache)
     print("---")
 
     dark_mode = is_dark_mode()
-    emit_quota_section(gemini_quota, dark_mode)
+    cache_dirty |= emit_quota_section(gemini_quota, dark_mode, cache)
     print("---")
-    emit_quota_section(claude_quota, dark_mode)
+    cache_dirty |= emit_quota_section(claude_quota, dark_mode, cache)
     print("---")
     print("Refresh Now | refresh=true")
+
+    if cache_dirty:
+        save_icon_cache(cache)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/python3
-# <xbar.title>AGY Quota</xbar.title>
+# <xbar.title>Antigravity Usage</xbar.title>
 # <xbar.version>v1.2</xbar.version>
 # <xbar.desc>Displays Antigravity 5h and weekly quotas in a 2-row menu bar widget.</xbar.desc>
 # <swiftbar.runInBash>false</swiftbar.runInBash>

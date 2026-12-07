@@ -6,7 +6,7 @@ A [SwiftBar](https://swiftbar.app/) plugin showing Antigravity 5-hour and weekly
 
 - [SwiftBar](https://swiftbar.app/)
 - `agy` CLI installed and authenticated (`agy usage --json`)
-- Python 3 and `librsvg`:
+- Python 3 and `librsvg` (`brew bundle` or `brew install python librsvg`):
 
 ```bash
 brew install python librsvg

@@ -276,7 +276,7 @@ def render_progress_ring_icon(
 
 
 def format_reset_countdown(reset_time_iso: str | None) -> str | None:
-    """Format a UTC ISO-8601 timestamp into a relative 'Resets in ...' string."""
+    """Format a UTC ISO-8601 timestamp into a compact relative duration (e.g. '4d 2h')."""
     if not reset_time_iso or reset_time_iso.startswith("1970-01-01"):
         return None
     try:
@@ -293,10 +293,10 @@ def format_reset_countdown(reset_time_iso: str | None) -> str | None:
     hours, minutes = divmod(rem_minutes, 60)
 
     if days > 0:
-        return f"Resets in {days}d {hours}h" if hours > 0 else f"Resets in {days}d"
+        return f"{days}d {hours}h" if hours > 0 else f"{days}d"
     if hours > 0:
-        return f"Resets in {hours}h {minutes}m" if minutes > 0 else f"Resets in {hours}h"
-    return f"Resets in {max(1, minutes)}m"
+        return f"{hours}h {minutes}m" if minutes > 0 else f"{hours}h"
+    return f"{max(1, minutes)}m"
 
 
 def fetch_usage_payload() -> dict:
@@ -388,7 +388,6 @@ def emit_quota_section(
 ) -> bool:
     """Print a model group's dropdown rows and return whether cache was updated."""
     title_color = "#f2f2f7" if dark_mode else "#1d1d1f"
-    subtitle_color = "#d1d1d6" if dark_mode else "#2c2c2e"
     cache_dirty = False
 
     print(f"{group.title} | font=SFProText-Semibold size=13 color={title_color}")
@@ -396,17 +395,16 @@ def emit_quota_section(
     for label, bucket in (("Weekly limit", group.weekly), ("5h limit", group.five_hour)):
         ring_base64, updated = render_progress_ring_icon(bucket.remaining_fraction, dark_mode, cache)
         cache_dirty = cache_dirty or updated
+        reset_text = format_reset_countdown(bucket.reset_time_iso)
         row_text = f"{label} — {bucket.percentage_label} left"
+        if reset_text:
+            row_text = f"{row_text} (resets in {reset_text})"
         # Omit font=/color=/size= on rows with image= to avoid SwiftBar's
         # attributedTitle + image hover bug on modern macOS.
         if ring_base64:
             print(f"{row_text} | image={ring_base64}")
         else:
             print(row_text)
-
-        reset_text = format_reset_countdown(bucket.reset_time_iso)
-        if reset_text:
-            print(f"      {reset_text} | size=11 color={subtitle_color}")
 
     return cache_dirty
 
